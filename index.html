@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FogSense Analyzer | 霧濃度RGB計測・解析システム</title>
+
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- External Libraries (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =========================================================
+         Global Header
+         ========================================================= -->
+    <header id="app-header" class="app-header">
+      <div class="header-inner">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">
+            <i data-lucide="cloud-sun"></i>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">FogSense Analyzer</h1>
+            <p class="brand-subtitle">課題研究「霧の消し方」RGB濃度解析ツール</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <!-- 実験メンバーログイン状態表示エリア（第5回用プレースホルダー） -->
+          <div id="member-status-area" class="member-status-area">
+            <span id="member-avatar" class="member-avatar" aria-hidden="true">
+              <i data-lucide="user"></i>
+            </span>
+            <span id="member-name-display" class="member-name">ゲスト研究員</span>
+            <button
+              type="button"
+              id="btn-login-trigger"
+              class="btn btn-ghost btn-sm"
+              title="メンバー切り替え・クラウド連携"
+            >
+              <i data-lucide="log-in"></i>
+              <span class="hide-on-mobile">ログイン</span>
+            </button>
+          </div>
+
+          <!-- 過去の保存データ一覧を開くボタン -->
+          <button type="button" id="btn-open-history" class="btn btn-secondary btn-sm">
+            <i data-lucide="folder-clock"></i>
+            <span>過去の保存データ</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         4-Step Progress Bar (Wizard Navigation)
+         ========================================================= -->
+    <nav id="wizard-stepper" class="wizard-stepper" aria-label="解析ステップ">
+      <div class="stepper-inner">
+        <button
+          type="button"
+          id="step-tab-1"
+          class="step-item is-active"
+          data-step="1"
+          aria-current="step"
+        >
+          <span class="step-badge">1</span>
+          <span class="step-label">
+            <span class="step-label-main">準備とタイトル</span>
+            <span class="step-label-sub">実験名・方法を選択</span>
+          </span>
+        </button>
+
+        <div class="step-connector" aria-hidden="true"></div>
+
+        <button type="button" id="step-tab-2" class="step-item" data-step="2" disabled>
+          <span class="step-badge">2</span>
+          <span class="step-label">
+            <span class="step-label-main">映像と4点指定</span>
+            <span class="step-label-sub">計測範囲を囲む</span>
+          </span>
+        </button>
+
+        <div class="step-connector" aria-hidden="true"></div>
+
+        <button type="button" id="step-tab-3" class="step-item" data-step="3" disabled>
+          <span class="step-badge">3</span>
+          <span class="step-label">
+            <span class="step-label-main">解析・計測</span>
+            <span class="step-label-sub">RGB変化を自動記録</span>
+          </span>
+        </button>
+
+        <div class="step-connector" aria-hidden="true"></div>
+
+        <button type="button" id="step-tab-4" class="step-item" data-step="4" disabled>
+          <span class="step-badge">4</span>
+          <span class="step-label">
+            <span class="step-label-main">確認と保存</span>
+            <span class="step-label-sub">グラフ確認・出力</span>
+          </span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- =========================================================
+         Main Content Container
+         ========================================================= -->
+    <main class="main-container">
+      <!-- *******************************************************
+           STEP 1: 準備とタイトル
+           ******************************************************* -->
+      <section id="step-1" class="step-section is-active" aria-labelledby="step-1-heading">
+        <!-- ガイダンスバナー -->
+        <div id="banner-step-1" class="guidance-banner" role="status">
+          <div class="guidance-icon">
+            <i data-lucide="info"></i>
+          </div>
+          <p id="step-1-heading" class="guidance-text">
+            まずは<strong>「実験タイトル」</strong>を入力し、動画を読み込むかカメラで撮影するかを選んでください。
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="card-header">
+            <h2 class="card-title">1. 実験の基本情報</h2>
+            <p class="card-description">
+              保存するCSVやレポートのファイル名に使われます。あとから見返しやすい名前をつけましょう。
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="experiment-title" class="form-label">
+              実験タイトル
+              <span class="badge-required">必須</span>
+            </label>
+            <input
+              type="text"
+              id="experiment-title"
+              class="form-input"
+              placeholder="例：ドライヤー温風あり_1回目 / 扇風機弱風テスト"
+              maxlength="80"
+              required
+              autocomplete="off"
+            />
+            <p id="title-validation-msg" class="form-error is-hidden">
+              <i data-lucide="alert-circle"></i>
+              <span>実験タイトルを入力してから次へ進んでください。</span>
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="experiment-memo" class="form-label">
+              実験条件メモ
+              <span class="badge-optional">任意</span>
+            </label>
+            <input
+              type="text"
+              id="experiment-memo"
+              class="form-input"
+              placeholder="例：室温22℃、加湿器出力MAX、カメラ固定（露出固定）"
+              maxlength="140"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="card-header">
+            <h2 class="card-title">2. 映像の準備方法を選択</h2>
+            <p class="card-description">
+              正確な濃度比較には、明るさが自動変化しない「保存した動画」の解析がおすすめです。
+            </p>
+          </div>
+
+          <div class="mode-grid" role="radiogroup" aria-label="解析モード選択">
+            <!-- Mode A: Video File -->
+            <label id="mode-card-video" class="mode-card is-selected" for="mode-radio-video">
+              <input
+                type="radio"
+                id="mode-radio-video"
+                name="analysis-mode"
+                value="video"
+                class="sr-only"
+                checked
+              />
+              <div class="mode-card-top">
+                <div class="mode-icon mode-icon-blue">
+                  <i data-lucide="film"></i>
+                </div>
+                <span class="badge-recommend">推奨：露出固定撮影向け</span>
+              </div>
+              <h3 class="mode-title">保存した動画を解析</h3>
+              <p class="mode-desc">
+                iPadやカメラアプリで「明るさ（AE/AFロック）」を固定して撮った動画ファイル（MP4 / MOV等）を読み込みます。
+              </p>
+              <div class="mode-check">
+                <i data-lucide="check-circle-2"></i>
+                <span>選択中</span>
+              </div>
+            </label>
+
+            <!-- Mode B: Camera Direct -->
+            <label id="mode-card-camera" class="mode-card" for="mode-radio-camera">
+              <input
+                type="radio"
+                id="mode-radio-camera"
+                name="analysis-mode"
+                value="camera"
+                class="sr-only"
+              />
+              <div class="mode-card-top">
+                <div class="mode-icon mode-icon-amber">
+                  <i data-lucide="camera"></i>
+                </div>
+                <span class="badge-neutral">その場で撮影</span>
+              </div>
+              <h3 class="mode-title">この端末のカメラで直接撮影</h3>
+              <p class="mode-desc">
+                このアプリ上でカメラを起動し、録画しながら（または録画直後に）霧の変化を解析します。
+              </p>
+              <div class="mode-check">
+                <i data-lucide="check-circle-2"></i>
+                <span>選択中</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- カメラモード選択時の注意アラート枠 -->
+          <div id="camera-warning-alert" class="alert-warning is-hidden" role="alert">
+            <div class="alert-icon">
+              <i data-lucide="alert-triangle"></i>
+            </div>
+            <div class="alert-content">
+              <p class="alert-title">明るさの自動補正にご注意ください</p>
+              <p class="alert-body">
+                iPad等のブラウザ撮影では明るさ自動補正により誤差が出る場合があります。厳密な比較実験を行う場合は、標準カメラアプリ等でAE/AFロックをして撮影し「保存した動画を解析」を使用することを推奨します。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-footer step-footer-end">
+          <button type="button" id="btn-step1-next" class="btn btn-primary btn-lg">
+            <span>映像の準備へ進む</span>
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- *******************************************************
+           STEP 2: 映像と4点範囲選択
+           ******************************************************* -->
+      <section id="step-2" class="step-section" aria-labelledby="step-2-heading">
+        <!-- ガイダンスバナー -->
+        <div id="banner-step-2" class="guidance-banner" role="status">
+          <div class="guidance-icon">
+            <i data-lucide="scan"></i>
+          </div>
+          <p id="step-2-heading" class="guidance-text">
+            映像を読み込み（または撮影し）、霧を計測したい場所の<strong>「4つの角」</strong>を順番にタップして囲んでください。
+          </p>
+        </div>
+
+        <!-- 動画ファイル選択UI（Video Mode時表示） -->
+        <div id="video-source-panel" class="step-card">
+          <div id="video-dropzone" class="dropzone" tabindex="0" role="button" aria-label="動画ファイルを選択またはドロップ">
+            <input type="file" id="video-file-input" accept="video/*" class="sr-only" />
+            <div class="dropzone-icon">
+              <i data-lucide="upload-cloud"></i>
+            </div>
+            <p class="dropzone-title">ここに動画ファイルをドラッグ＆ドロップ</p>
+            <p class="dropzone-sub">または下のボタンを押してiPad・PC内の動画を選択してください（MP4 / MOV / WebM）</p>
+            <button type="button" id="btn-select-video" class="btn btn-secondary">
+              <i data-lucide="file-video"></i>
+              <span>動画ファイルを選ぶ</span>
+            </button>
+          </div>
+
+          <div id="selected-video-info" class="selected-file-bar is-hidden">
+            <div class="selected-file-main">
+              <i data-lucide="check-circle-2" class="text-success"></i>
+              <div>
+                <p id="selected-video-name" class="selected-file-name">sample_fog.mp4</p>
+                <p id="selected-video-meta" class="selected-file-meta">解像度・長さ読み込み中...</p>
+              </div>
+            </div>
+            <button type="button" id="btn-change-video" class="btn btn-ghost btn-sm">
+              <i data-lucide="refresh-cw"></i>
+              <span>別の動画を選ぶ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- カメラ撮影UI（Camera Mode時表示） -->
+        <div id="camera-source-panel" class="step-card is-hidden">
+          <div class="camera-toolbar">
+            <div class="camera-controls-left">
+              <button type="button" id="btn-camera-init" class="btn btn-secondary">
+                <i data-lucide="video"></i>
+                <span>カメラを起動</span>
+              </button>
+              <button type="button" id="btn-camera-flip" class="btn btn-ghost" disabled>
+                <i data-lucide="switch-camera"></i>
+                <span>前後切替</span>
+              </button>
+            </div>
+
+            <div class="camera-controls-right">
+              <span id="recording-status-badge" class="status-pill status-idle">
+                <span class="status-dot"></span>
+                <span id="recording-timer">00:00</span>
+              </span>
+              <button type="button" id="btn-record-start" class="btn btn-danger" disabled>
+                <i data-lucide="circle-dot"></i>
+                <span>録画開始</span>
+              </button>
+              <button type="button" id="btn-record-stop" class="btn btn-secondary is-hidden">
+                <i data-lucide="square"></i>
+                <span>録画停止</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 映像表示 & 4点ROI Canvasエリア -->
+        <div id="step2-stage-card" class="step-card">
+          <div class="roi-header">
+            <div class="roi-instruction">
+              <span id="roi-point-badge" class="roi-counter-badge">
+                <span id="roi-point-count">0</span> / 4 点指定済み
+              </span>
+              <p id="roi-instruction-text" class="roi-help-text">
+                霧の濃度を測りたいエリアの4つの角（左上 → 右上 → 右下 → 左下 など）をタップ/クリックしてください。
+              </p>
+            </div>
+
+            <button type="button" id="btn-roi-reset" class="btn btn-secondary btn-sm" disabled>
+              <i data-lucide="rotate-ccw"></i>
+              <span>4点をリセット</span>
+            </button>
+          </div>
+
+          <div id="step2-media-wrapper" class="media-stage">
+            <video id="step2-video" class="stage-video" playsinline webkit-playsinline muted></video>
+            <canvas id="step2-roi-canvas" class="stage-canvas-interactive"></canvas>
+
+            <div id="step2-empty-state" class="stage-empty">
+              <i data-lucide="monitor-play"></i>
+              <p>上のエリアから動画を選ぶか、カメラを起動するとここに映像が表示されます。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" id="btn-step2-back" class="btn btn-secondary btn-lg">
+            <i data-lucide="arrow-left"></i>
+            <span>Step 1へ戻る</span>
+          </button>
+
+          <button type="button" id="btn-step2-next" class="btn btn-primary btn-lg" disabled>
+            <span>範囲を確定して解析へ</span>
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- *******************************************************
+           STEP 3: 解析・計測
+           ******************************************************* -->
+      <section id="step-3" class="step-section" aria-labelledby="step-3-heading">
+        <!-- ガイダンスバナー -->
+        <div id="banner-step-3" class="guidance-banner" role="status">
+          <div class="guidance-icon">
+            <i data-lucide="activity"></i>
+          </div>
+          <p id="step-3-heading" class="guidance-text">
+            <strong>「計測スタート」</strong>を押すと、指定した四角形の中のRGB変化を自動で読み取り・記録します。
+          </p>
+        </div>
+
+        <div class="step3-layout">
+          <!-- 左側：解析中映像プレビュー -->
+          <div class="step-card step3-preview-card">
+            <div class="card-header-compact">
+              <h2 class="card-title-sm">計測プレビュー（指定エリア）</h2>
+              <span id="analysis-status-badge" class="status-pill status-idle">
+                <span class="status-dot"></span>
+                <span id="analysis-status-label">待機中</span>
+              </span>
+            </div>
+
+            <div id="step3-media-wrapper" class="media-stage">
+              <video id="step3-video" class="stage-video" playsinline webkit-playsinline muted></video>
+              <canvas id="step3-overlay-canvas" class="stage-canvas-overlay"></canvas>
+            </div>
+
+            <!-- 画像ピクセル抽出用オフスクリーンCanvas -->
+            <canvas id="analyzer-work-canvas" class="is-hidden" aria-hidden="true"></canvas>
+
+            <!-- プログレスバー -->
+            <div id="analysis-progress-panel" class="progress-panel">
+              <div class="progress-meta">
+                <span id="analysis-progress-text" class="progress-percent">進行状況: 0%</span>
+                <span id="analysis-time-display" class="progress-time">00:00.0 / 00:00.0</span>
+              </div>
+              <div
+                id="analysis-progress-bar"
+                class="progress-track"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div id="analysis-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- 解析操作ボタン -->
+            <div class="analysis-controls">
+              <button type="button" id="btn-analysis-start" class="btn btn-primary btn-lg btn-block">
+                <i data-lucide="play"></i>
+                <span>自動計測をスタート</span>
+              </button>
+              <button type="button" id="btn-analysis-stop" class="btn btn-danger btn-lg btn-block is-hidden">
+                <i data-lucide="square"></i>
+                <span>計測を停止する</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 右側：リアルタイムRGB数値カード -->
+          <div class="step-card step3-metrics-card">
+            <div class="card-header-compact">
+              <h2 class="card-title-sm">リアルタイム計測値（指定範囲内の平均）</h2>
+              <span class="metric-unit-note">0 〜 255 段階</span>
+            </div>
+
+            <div id="rgb-metrics-grid" class="rgb-grid">
+              <!-- Red -->
+              <div class="rgb-card rgb-card-r">
+                <div class="rgb-card-head">
+                  <span class="rgb-label">R（赤成分）</span>
+                  <span class="rgb-dot rgb-dot-r"></span>
+                </div>
+                <div id="val-rgb-r" class="rgb-value">---</div>
+                <div class="rgb-mini-track">
+                  <div id="bar-rgb-r" class="rgb-mini-fill rgb-fill-r" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Green -->
+              <div class="rgb-card rgb-card-g">
+                <div class="rgb-card-head">
+                  <span class="rgb-label">G（緑成分）</span>
+                  <span class="rgb-dot rgb-dot-g"></span>
+                </div>
+                <div id="val-rgb-g" class="rgb-value">---</div>
+                <div class="rgb-mini-track">
+                  <div id="bar-rgb-g" class="rgb-mini-fill rgb-fill-g" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Blue -->
+              <div class="rgb-card rgb-card-b">
+                <div class="rgb-card-head">
+                  <span class="rgb-label">B（青成分）</span>
+                  <span class="rgb-dot rgb-dot-b"></span>
+                </div>
+                <div id="val-rgb-b" class="rgb-value">---</div>
+                <div class="rgb-mini-track">
+                  <div id="bar-rgb-b" class="rgb-mini-fill rgb-fill-b" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Average Luminance -->
+              <div class="rgb-card rgb-card-luma">
+                <div class="rgb-card-head">
+                  <span class="rgb-label">平均輝度（明るさ）</span>
+                  <span class="rgb-dot rgb-dot-luma"></span>
+                </div>
+                <div id="val-luminance" class="rgb-value">---</div>
+                <div class="rgb-mini-track">
+                  <div id="bar-luminance" class="rgb-mini-fill rgb-fill-luma" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="analysis-note-box">
+              <i data-lucide="sparkles"></i>
+              <p>
+                計測中は一定間隔ごとの画像と、霧が急に晴れた（数値が急変した）前後の画像が自動でキャプチャ保存されます。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" id="btn-step3-back" class="btn btn-secondary btn-lg">
+            <i data-lucide="arrow-left"></i>
+            <span>4点指定をやり直す</span>
+          </button>
+
+          <button type="button" id="btn-step3-next" class="btn btn-primary btn-lg" disabled>
+            <span>グラフとレポートを確認</span>
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- *******************************************************
+           STEP 4: 確認と保存
+           ******************************************************* -->
+      <section id="step-4" class="step-section" aria-labelledby="step-4-heading">
+        <!-- ガイダンスバナー -->
+        <div id="banner-step-4" class="guidance-banner" role="status">
+          <div class="guidance-icon">
+            <i data-lucide="bar-chart-3"></i>
+          </div>
+          <p id="step-4-heading" class="guidance-text">
+            動画を再生しながら<strong>RGBグラフの変化</strong>を確認し、下のボタンから<strong>CSVやレポートを保存</strong>してください。
+          </p>
+        </div>
+
+        <!-- 実験サマリーバー -->
+        <div id="result-summary-bar" class="summary-bar">
+          <div class="summary-main">
+            <span id="result-mode-badge" class="badge-recommend">動画解析</span>
+            <h2 id="result-title-display" class="summary-title">実験タイトル</h2>
+          </div>
+          <div class="summary-meta">
+            <span id="result-date-display" class="summary-meta-item">
+              <i data-lucide="calendar"></i>
+              <span>----/--/-- --:--</span>
+            </span>
+            <span id="result-sample-count" class="summary-meta-item">
+              <i data-lucide="database"></i>
+              <span>0 サンプル</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 動画プレイヤー & 時間連動RGBグラフ（PC/iPad横は左右、iPad縦は上下） -->
+        <div id="step4-dashboard-grid" class="dashboard-grid">
+          <!-- 左/上：動画再生プレイヤー -->
+          <div id="step4-player-card" class="step-card dashboard-panel">
+            <div class="card-header-compact">
+              <h3 class="card-title-sm">映像プレイバック（計測枠表示）</h3>
+              <span id="step4-playback-time" class="mono-badge">00:00.0</span>
+            </div>
+
+            <div id="step4-media-wrapper" class="media-stage">
+              <video id="step4-video" class="stage-video" playsinline webkit-playsinline muted controls></video>
+              <canvas id="step4-roi-canvas" class="stage-canvas-overlay"></canvas>
+            </div>
+
+            <div id="step4-current-rgb-strip" class="sync-rgb-strip">
+              <div class="sync-chip sync-chip-r">R: <strong id="sync-val-r">--</strong></div>
+              <div class="sync-chip sync-chip-g">G: <strong id="sync-val-g">--</strong></div>
+              <div class="sync-chip sync-chip-b">B: <strong id="sync-val-b">--</strong></div>
+              <div class="sync-chip sync-chip-luma">輝度: <strong id="sync-val-luma">--</strong></div>
+            </div>
+          </div>
+
+          <!-- 右/下：時間連動RGBグラフ -->
+          <div id="step4-chart-card" class="step-card dashboard-panel">
+            <div class="card-header-compact">
+              <h3 class="card-title-sm">RGB・平均輝度の時間変化グラフ</h3>
+              <span class="metric-unit-note">グラフ上の点をタップでその時刻へ移動</span>
+            </div>
+
+            <div id="rgb-chart-wrapper" class="chart-wrapper">
+              <canvas id="rgb-chart-canvas"></canvas>
+            </div>
+
+            <div id="chart-kpi-row" class="kpi-row">
+              <div class="kpi-box">
+                <span class="kpi-label">開始時の平均輝度</span>
+                <strong id="kpi-initial-luma" class="kpi-num">---</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">終了時の平均輝度</span>
+                <strong id="kpi-final-luma" class="kpi-num">---</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">輝度の変化量</span>
+                <strong id="kpi-luma-change" class="kpi-num">---</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- キャプチャ画像ギャラリー -->
+        <div id="capture-gallery-section" class="step-card">
+          <div class="card-header-compact">
+            <div>
+              <h3 class="card-title">自動キャプチャ画像ギャラリー</h3>
+              <p class="card-description">
+                一定間隔ごとの記録と、RGB値が急激に変化した前後の決定的瞬間を一覧できます。
+              </p>
+            </div>
+            <span id="capture-count-badge" class="badge-neutral">0 枚</span>
+          </div>
+
+          <div id="capture-gallery-grid" class="gallery-grid">
+            <!-- JSによりキャプチャカードが挿入されます -->
+          </div>
+          <div id="capture-gallery-empty" class="gallery-empty">
+            <i data-lucide="images"></i>
+            <p>計測を実行すると、ここにキャプチャ画像が自動で並びます。</p>
+          </div>
+        </div>
+
+        <!-- データ出力・保存アクション -->
+        <div id="export-actions-card" class="step-card export-card">
+          <div class="card-header">
+            <h3 class="card-title">データのダウンロード・保存</h3>
+            <p class="card-description">
+              Excel等でのグラフ作成にはCSVを、iPadでの発表や提出には単体HTMLレポートが便利です。
+            </p>
+          </div>
+
+          <div id="export-actions" class="export-buttons-grid">
+            <button type="button" id="btn-export-csv" class="btn btn-export btn-export-csv">
+              <i data-lucide="file-spreadsheet"></i>
+              <span class="export-btn-text">
+                <strong>CSVダウンロード</strong>
+                <small>時間ごとのR・G・B・輝度数値</small>
+              </span>
+            </button>
+
+            <button type="button" id="btn-export-html" class="btn btn-export btn-export-html">
+              <i data-lucide="file-code-2"></i>
+              <span class="export-btn-text">
+                <strong>iPad閲覧用レポート(単体HTML)ダウンロード</strong>
+                <small>グラフ・キャプチャ画像付きまとめ</small>
+              </span>
+            </button>
+
+            <button type="button" id="btn-save-cloud" class="btn btn-export btn-export-cloud">
+              <i data-lucide="cloud-upload"></i>
+              <span class="export-btn-text">
+                <strong>クラウドに保存</strong>
+                <small>研究メンバー間で結果を共有</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" id="btn-step4-back" class="btn btn-secondary btn-lg">
+            <i data-lucide="arrow-left"></i>
+            <span>計測画面へ戻る</span>
+          </button>
+
+          <button type="button" id="btn-new-experiment" class="btn btn-primary btn-lg">
+            <i data-lucide="plus-circle"></i>
+            <span>新しい実験を始める</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       Modal: 過去の保存データ一覧
+       ========================================================= -->
+  <div id="history-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="history-modal-title" class="modal-title">
+          <i data-lucide="folder-clock"></i>
+          <span>過去の保存データ一覧</span>
+        </h2>
+        <button type="button" id="btn-close-history" class="btn-icon" aria-label="閉じる">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="history-list-container" class="modal-body">
+        <p class="modal-empty-text">保存された実験データはまだありません。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       Modal: 実験メンバーログイン（第5回用プレースホルダー）
+       ========================================================= -->
+  <div id="auth-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h2 id="auth-modal-title" class="modal-title">
+          <i data-lucide="users"></i>
+          <span>実験メンバー設定</span>
+        </h2>
+        <button type="button" id="btn-close-auth" class="btn-icon" aria-label="閉じる">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="auth-modal-body" class="modal-body">
+        <p class="modal-empty-text">クラウド同期・メンバー管理機能は後のステップで有効化されます。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Application Entry Point (ES Module) -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
